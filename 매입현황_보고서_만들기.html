@@ -4,7 +4,7 @@
 <meta name="robots" content="noindex">
 <title>매입 현황 보고서 만들기</title>
 <style>
-:root{--ink:#1b2430;--sub:#566272;--line:#dde2e8;--bg:#f4f6f8;--card:#fff;--now:#2a6fbb;--prev:#b3bcc7;--bad:#b3261e;--ok:#1e7b3c}
+:root{--ink:#1b2430;--sub:#566272;--line:#dde2e8;--bg:#f4f6f8;--card:#fff;--now:#2a6fbb;--prev:#b3bcc7;--bad:#b3261e;--ok:#1e7b3c;--sale:#d2721e}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 "Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR",sans-serif}
 main{max-width:1320px;margin:0 auto;padding:28px 24px 60px}h1{font-size:24px;margin:0}h2{font-size:17px;margin:0}
 .top{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px}.sub{color:var(--sub);margin:4px 0 0}
@@ -39,6 +39,10 @@ details summary{cursor:pointer;font-weight:700}.names{max-height:320px;overflow:
 <section><div class="hd"><h2>월별 매입</h2><div class="key" id="key"></div></div><div id="chart"></div><div class="wrap" id="tm"></div></section>
 <section><div class="hd"><h2>거래처별 매입</h2><button class="no" id="ms"></button></div><div class="wrap" id="ts"></div></section>
 <section><div class="hd"><h2>수주처별 매입</h2><button class="no" id="mc"></button></div><div class="wrap" id="tc"></div></section>
+<section id="sales"><div class="hd"><h2>매출과 매입 비교</h2><div class="row no"><label>매출 USD 환율 (비우면 ERP 환율)<input id="rt" inputmode="decimal" placeholder="예: 1,400"></label><button id="spick">매출 엑셀 선택</button><button id="sdel" hidden>매출 빼기</button><input type="file" id="sfile" accept=".xlsx,.xlsm,.xls,.csv,.txt" hidden></div></div>
+<p class="sub no">ERP 출고내역 엑셀을 선택하거나 이 화면에 끌어다 놓으세요. ERP 화면에서 복사해 Ctrl+V로 붙여넣어도 됩니다.</p><p class="msg no" id="smsg" role="status"></p>
+<div id="srep" hidden><p class="sub" id="sbasis"></p><div class="kpi" id="skpi" style="margin:14px 0"></div><div class="key"><span><i style="background:var(--sale)"></i>매출</span><span><i style="background:var(--now)"></i>매입</span></div><div id="chart2"></div><div class="wrap" id="tsm"></div>
+<p class="sub">차액은 매출에서 매입을 뺀 금액입니다. 재고와 다른 비용이 들어 있지 않아 실제 이익과 다릅니다.</p><h2 style="margin:20px 0 12px">출고처별 매출</h2><div class="wrap" id="tsc"></div><h2 style="margin:20px 0 12px">매출 자료 점검</h2><div class="wrap" id="sck"></div></div></section>
 <section><div class="hd"><h2>자료 점검</h2><label class="no">ERP 원화금액 합계 <input id="erp" inputmode="numeric" placeholder="숫자 입력"></label></div><div class="wrap" id="ck"></div></section>
 <section class="no"><details><summary>수주처 코드를 이름으로 바꾸기</summary><p class="sub">입력한 이름은 이 컴퓨터의 브라우저에 저장됩니다. 같은 이름을 넣으면 하나로 묶입니다.</p><div class="names" id="nm"></div></details></section>
 </div></main><div id="tip"></div>
@@ -77,7 +81,7 @@ const day=v=>{if(v instanceof Date)v=v.getTime()/864e5+25569;if(typeof v==='numb
  const m=String(v??'').trim().match(/^(\d{4})\D?(\d{1,2})\D?(\d{1,2})/);return m&&+m[2]>=1&&+m[2]<=12&&+m[3]>=1&&+m[3]<=31?`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`:null};
 const NEED=['입고일자','원화금액','거래처명','수주처'];
 const clean=v=>String(v??'').trim();
-function findHead(rows){for(let i=0;i<Math.min(rows.length,30);i++){const h=(rows[i]||[]).map(clean);if(NEED.every(n=>h.includes(n)))return[i,h]}return null}
+function findHead(rows){for(let i=0;i<Math.min(rows.length,30);i++){const h=(rows[i]||[]).map(mark);if(NEED.every(n=>h.includes(n)))return[i,h]}return null}
 function aggregate(rows,file,demo){
  const f=findHead(rows);if(!f){const seen=(rows.find(r=>r&&r.some(clean))||[]).map(clean);throw Error('항목명 줄에서 '+NEED.filter(n=>!seen.includes(n)).join(', ')+' 항목을 찾지 못했습니다. 항목명까지 포함된 입고내역인지 확인하세요.')}
  const[h0,h]=f,ix=n=>h.indexOf(n),[iD,iA,iS,iC,iP,iM,iN,iQ,iG]=['입고일자','원화금액','거래처명','수주처','단가','Master 단가','입고번호','순번','품목코드'].map(ix);
@@ -119,6 +123,56 @@ function checks(){const k=D.k,e=num($('erp').value),w=v=>Math.round(v).toLocaleS
  ['입고번호와 순번이 겹친 건',k.dup+'건',k.dup?'확인':'정상','같은 자료가 두 번 들어갔는지 확인하세요.'],
  ['거래처명이 빈 건',k.noS+'건',k.noS?'확인':'정상',''],
  ['단가가 Master 단가와 다른 건',k.diff.toLocaleString()+'건',k.diff?'확인':'정상',k.diff?`Master 단가 대비 ${w(k.diffAmt)}원 차이입니다.`:'']]}
+// ---- 매출(출고) 자료 ----
+const mark=v=>clean(v).replace(/[△▽▲▼]/g,'').trim();
+function aggSales(rows,file){
+ let h0=-1,h=null;for(let i=0;i<Math.min(rows.length,30);i++){const x=(rows[i]||[]).map(mark);if(x.includes('출고일자')&&x.includes('출고원화금액')){h0=i;h=x;break}}
+ const at=n=>h.indexOf(n);let I;
+ if(h){I={d:at('출고일자'),a:at('출고원화금액'),f:at('출고금액'),w:at('화폐단위'),t:at('출고유형'),r:at('환율'),cc:at('출고처코드'),cn:at('출고처명'),g:at('출고번호'),q:at('출고순번'),p:at('품목코드'),b:at('반품수량')};if(I.cn<0)throw Error('항목명 줄에서 출고처명 항목을 찾지 못했습니다.')}
+ else{const r=rows.find(r=>r&&r.some(clean))||[];if(day(r[4])&&/^[A-Z]{3}$/.test(clean(r[12]))&&num(r[14])!==null&&/^GO-/.test(clean(r[28])))I={d:4,a:14,f:10,w:12,t:11,r:13,cc:24,cn:25,g:28,q:29,p:1,b:35};
+  else throw Error(rows.some(r=>r&&r.map(mark).includes('입고일자'))?'입고내역(매입) 파일입니다. 여기에는 ERP 출고내역(매출) 파일을 넣으세요.':'출고일자, 출고원화금액 항목을 찾지 못했습니다. ERP 출고내역인지 확인하세요.')}
+ const g=(r,i)=>i<0?'':r[i],k={rows:0,sum:0,badDate:0,badSum:0,badAmt:0,zero:0,dup:0,other:0,otherSum:0,ret:0,noFx:0,rates:{}},cube=new Map,ids=new Set,last={},codes=new Map;
+ for(let i=h0+1;i<rows.length;i++){const r=rows[i];if(!r)continue;const code=clean(g(r,I.p)),dv=clean(g(r,I.d));if(!code&&!dv||mark(r[0])==='합계')continue;
+  k.rows++;const d=day(g(r,I.d));let a=num(g(r,I.a));if(a===null){k.badAmt++;a=0}else if(a===0)k.zero++;k.sum+=a;
+  const id=clean(g(r,I.g))+'|'+clean(g(r,I.q));if(id.length>1&&clean(g(r,I.g))){ids.has(id)?k.dup++:ids.add(id)}
+  const t=clean(g(r,I.t));if(t&&t!=='정상출고'){k.other++;k.otherSum+=a}if(num(g(r,I.b)))k.ret++;
+  if(!d){k.badDate++;k.badSum+=a;continue}
+  const w=clean(g(r,I.w))||'KRW',fx=num(g(r,I.f)),e=num(g(r,I.r));if(w==='USD'&&e!==null)k.rates[e]=(k.rates[e]||0)+1;if(w==='USD'&&fx===null)k.noFx++;
+  const n=clean(g(r,I.cn))||'(출고처명 없음)',c=clean(g(r,I.cc)),y=d.slice(0,4);if(!last[y]||d>last[y])last[y]=d;if(!codes.has(n))codes.set(n,new Set);codes.get(n).add(c);
+  const key=d.slice(0,7)+'\t'+n+'\t'+c+'\t'+w,o=cube.get(key);o?(o[0]+=a,o[1]+=fx||0,o[2]++):cube.set(key,[a,fx||0,1])}
+ if(!cube.size)throw Error('집계할 출고 자료가 없습니다.');
+ return{file,k,last,cube:[...cube].map(([q,v])=>{const[m,n,c,w]=q.split('\t');return[m,codes.get(n).size>1?`${n} (${c})`:n,w,...v]})}}
+const rate=()=>{const r=num($('rt').value);return r>0?r:0};
+function sview(){const y=$('yr').value,S=D.sales,R=rate(),z=()=>({n:Array(12).fill(0),t:0,u:0,cnt:0}),T=z(),C=new Map,B=Array(12).fill(0);
+ for(const[ym,,,a]of D.cube)if(ym.slice(0,4)===y)B[+ym.slice(5)-1]+=a;
+ for(const[ym,n,w,a,f,c]of S.cube){if(ym.slice(0,4)!==y)continue;const m=+ym.slice(5)-1,v=R&&w==='USD'?f*R:a;let o=C.get(n);if(!o)C.set(n,o=z());for(const q of[T,o]){q.n[m]+=v;q.t+=v;q.cnt+=c;if(w==='USD')q.u+=f}}
+ const lm=Math.max(+D.last[y].slice(5,7),S.last[y]?+S.last[y].slice(5,7):0),bt=B.reduce((a,b)=>a+b,0);return{y,T,B,bt,lm,C:[...C].sort((a,b)=>b[1].t-a[1].t)}}
+const rateText=()=>{const r=Object.keys(D.sales.k.rates).sort((a,b)=>a-b);return rate()?`USD 매출은 입력한 환율 ${rate().toLocaleString()}원으로 계산`:r.length?`ERP 환율 ${r.length>3?`${(+r[0]).toLocaleString()}~${(+r[r.length-1]).toLocaleString()}`:r.map(x=>(+x).toLocaleString()).join(', ')}원 기준`:'ERP 원화금액 기준'};
+const usd=v=>v?v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'-',ratio=(b,s)=>s>0?pc(b/s):'-';
+const sbasis=V=>`매출은 출고일자 기준 ${D.sales.last[V.y]?D.sales.last[V.y]+'까지':V.y+'년 자료 없음'}, 매입은 입고일자 기준 ${D.last[V.y]}까지 · ${rateText()}`;
+function schecks(){const k=D.sales.k,w=v=>Math.round(v).toLocaleString('ko-KR');return[
+ ['매출 건수',k.rows.toLocaleString()+'건','','ERP 출고내역의 총 건수와 비교하세요.'],['매출 원화금액 총합계 (ERP 환율)',w(k.sum)+'원','','ERP 출고내역 맨 아래 합계와 비교하세요.'],
+ ['출고일자를 읽지 못한 건',k.badDate+'건',k.badDate?'확인':'정상',k.badDate?`월별 매출에서 빠졌습니다 (${w(k.badSum)}원).`:''],['매출 금액이 비었거나 숫자가 아닌 건',k.badAmt+'건',k.badAmt?'확인':'정상',''],
+ ['매출 금액이 0인 건',k.zero+'건',k.zero?'확인':'정상','무상 출고라면 괜찮습니다.'],['출고번호와 순번이 겹친 건',k.dup+'건',k.dup?'확인':'정상','같은 자료가 두 번 들어갔는지 확인하세요.'],
+ ['정상출고가 아닌 건',k.other+'건',k.other?'확인':'정상',k.other?`매출에 포함했습니다 (${w(k.otherSum)}원).`:''],['반품수량이 있는 건',k.ret+'건',k.ret?'확인':'정상',k.ret?'반품 금액은 매출에서 빼지 않았습니다.':''],
+ ...(rate()&&k.noFx?[['USD 금액이 빈 건',k.noFx+'건','확인','환율을 입력하면 이 건은 0원으로 계산됩니다.']]:[])]}
+function chart2(V){const W=1200,H=280,L=70,B=30,T=14,s=V.T.n,b=V.B,mx=Math.max(1,...s,...b),mn=Math.min(0,...s,...b),raw=(mx-mn)/4,p=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].find(x=>x*p>=raw)*p,hi=Math.ceil(mx/st)*st,lo=Math.floor(mn/st)*st,Y=v=>T+(H-T-B)*(hi-v)/(hi-lo),ax=v=>{const a=Math.abs(v);return a>=1e8?+(v/1e8).toFixed(2)+'억':a>=1e4?+(v/1e4).toFixed(1)+'만':v},g=(W-L)/12;
+ let o='';for(let v=lo;v<=hi+st/2;v+=st)o+=`<line x1="${L}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="${Math.abs(v)<st/2?'#8a95a1':'#e3e7ec'}"/><text x="${L-10}" y="${Y(v)+4}" text-anchor="end">${ax(v)}</text>`;
+ const bar=(x,v,c)=>v?`<rect x="${x}" y="${Math.min(Y(v),Y(0))}" width="24" height="${Math.max(1,Math.abs(Y(v)-Y(0)))}" rx="2" fill="${c}"/>`:'';
+ for(let i=0;i<12;i++){const x=L+g*i+g/2;o+=bar(x-25,s[i],'var(--sale)')+bar(x+1,b[i],'var(--now)')+`<text x="${x}" y="${H-8}" text-anchor="middle">${i+1}월</text><rect data-i="${i}" x="${L+g*i}" y="0" width="${g}" height="${H-B}" fill="transparent"/>`}
+ $('chart2').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="월별 매출과 매입 막대그래프. 값은 아래 표에 있습니다.">${o}</svg>`;
+ $('chart2').onmousemove=e=>{const i=e.target.dataset&&e.target.dataset.i,t=$('tip');if(i===undefined){t.style.display='none';return}t.textContent=`${+i+1}월\n매출: ${fm(s[i])} ${ut()}\n매입: ${fm(b[i])} ${ut()}\n차액: ${fm(s[i]-b[i])} ${ut()}`;t.style.display='block';t.style.left=Math.min(innerWidth-t.offsetWidth-8,e.clientX+14)+'px';t.style.top=e.clientY+14+'px'};$('chart2').onmouseleave=()=>$('tip').style.display='none'}
+function renderSales(){const has=!!D.sales;$('srep').hidden=!has;$('spick').textContent=has?'매출 자료 바꾸기':'매출 엑셀 선택';$('sdel').hidden=!has;if(!has)return;
+ const V=sview(),f=$('fs').value||$('fc').value;$('sbasis').textContent=sbasis(V)+(f?' · 거래처, 수주처 조건은 이 표에 적용하지 않음':'');
+ $('skpi').innerHTML=[[`${V.y}년 매출액`,fm(V.T.t)+' '+ut()],[`${V.y}년 매입액`,fm(V.bt)+' '+ut()],['매출 - 매입',fm(V.T.t-V.bt)+' '+ut()],['매출 대비 매입',ratio(V.bt,V.T.t)]].map(x=>`<div><span>${x[0]}</span><b>${x[1]}</b></div>`).join('');chart2(V);
+ const row=(l,s,b,t)=>`<tr${t?' class="t"':''}><td class="l">${l}</td>${td(s)}${td(b)}${td(s-b)}<td>${ratio(b,s)}</td></tr>`;
+ $('tsm').innerHTML=`<table><thead><tr><th class="l">월</th><th>매출</th><th>매입</th><th>차액</th><th>매출 대비 매입</th></tr></thead><tbody>${V.T.n.slice(0,V.lm).map((s,i)=>row(i+1+'월',s,V.B[i])).join('')}${row('합계',V.T.t,V.bt,1)}</tbody></table>`;
+ const cr=(n,o,i)=>`<tr${i?'':' class="t"'}><td>${i||''}</td><td class="l">${esc(n)}</td>${td(o.t)}<td>${V.T.t?pc(o.t/V.T.t):'-'}</td><td>${usd(o.u)}</td><td>${o.cnt.toLocaleString()}</td>${o.n.slice(0,V.lm).map(v=>td(v)).join('')}</tr>`;
+ $('tsc').innerHTML=`<table><thead><tr><th>순위</th><th class="l">출고처</th><th>매출액</th><th>비중</th><th>USD 금액</th><th>건수</th>${Array.from({length:V.lm},(_,i)=>`<th>${i+1}월</th>`).join('')}</tr></thead><tbody>${cr('합계',V.T,0)}${V.C.map((e,i)=>cr(e[0],e[1],i+1)).join('')}</tbody></table>`;
+ $('sck').innerHTML=`<table class="chk"><thead><tr><th class="l">항목</th><th>결과</th><th class="l">상태</th><th class="l">안내</th></tr></thead><tbody>${schecks().map(c=>`<tr><td class="l">${c[0]}</td><td>${c[1]}</td><td class="l ${c[2]==='확인'?'b':'g'}">${c[2]}</td><td class="l">${c[3]}</td></tr>`).join('')}</tbody></table>`}
+function mdSales(T,c){if(!D.sales)return'';const V=sview();return`\n## 매출과 매입 비교\n\n${c(sbasis(V))}\n\n`+T(['월','매출','매입','차액','매출 대비 매입'],[...V.T.n.slice(0,V.lm).map((s,i)=>[i+1+'월',fm(s),fm(V.B[i]),fm(s-V.B[i]),ratio(V.B[i],s)]),['**합계**',fm(V.T.t),fm(V.bt),fm(V.T.t-V.bt),ratio(V.bt,V.T.t)]])+`\n\n### 출고처별 매출\n\n`+T(['순위','출고처','매출액','비중','USD 금액','건수'],V.C.map((e,i)=>[i+1,c(e[0]),fm(e[1].t),V.T.t?pc(e[1].t/V.T.t):'-',usd(e[1].u),e[1].cnt.toLocaleString()]),[1])+`\n\n### 매출 자료 점검\n\n`+T(['항목','결과','상태','안내'],schecks().map(x=>x.map(c)),[0,2,3])+'\n'}
+const ssay=(t,e)=>{$('smsg').textContent=t;$('smsg').className='msg'+(e?' err':'')};
+async function runSales(fn){ssay('매출 자료를 읽고 있습니다.');await wait();try{D.sales=fn();render();ssay('매출 자료를 넣었습니다. 보관하려면 [HTML 보고서로 저장]을 누르세요.')}catch(e){console.warn(e);ssay(e.message||'파일을 읽지 못했습니다.',1)}}
 function basis(V){const f=[V.fs&&'거래처: '+V.fs,V.fc&&'수주처: '+V.fc].filter(Boolean).join(', ');return`${V.y}년 1월부터 ${D.last[V.y]} 입고분까지${V.hasP&&cutTo(V.y)?` · ${V.py}년도 ${cutTo(V.y)}까지만 비교`:''}${f?' · '+f:''} · 단위 ${ut()} · 입고일자와 원화금액 기준`}
 function chart(V){const M=months(V),W=1200,H=290,L=70,B=30,T=14,mx=Math.max(1,...M.map(o=>Math.max(o.v,V.hasP?o.p:0))),mn=Math.min(0,...M.map(o=>Math.min(o.v,V.hasP?o.p:0)));
  const raw=(mx-mn)/4,p=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].find(x=>x*p>=raw)*p,hi=Math.ceil(mx/st)*st,lo=Math.floor(mn/st)*st,Y=v=>T+(H-T-B)*(hi-v)/(hi-lo),ax=v=>{const a=Math.abs(v);return a>=1e8?+(v/1e8).toFixed(2)+'억':a>=1e4?+(v/1e4).toFixed(1)+'만':v};
@@ -129,7 +183,7 @@ function chart(V){const M=months(V),W=1200,H=290,L=70,B=30,T=14,mx=Math.max(1,..
  $('key').innerHTML=V.hasP?`<span><i style="background:var(--prev)"></i>${V.py}년</span><span><i style="background:var(--now)"></i>${V.y}년</span>`:'';
  $('chart').onmousemove=e=>{const i=e.target.dataset&&e.target.dataset.i,t=$('tip');if(i===undefined){t.style.display='none';return}t.textContent=`${+i+1}월\n${V.y}년: ${M[i]?fm(M[i].v)+' '+ut():'자료 없음'}`+(V.hasP?`\n${V.py}년: ${fm(V.T.p[i])} ${ut()}`:'');t.style.display='block';t.style.left=Math.min(innerWidth-t.offsetWidth-8,e.clientX+14)+'px';t.style.top=e.clientY+14+'px'};
  $('chart').onmouseleave=()=>$('tip').style.display='none'}
-function render(){const V=view();$('basis').textContent=basis(V);const ff=V.fs||V.fc;
+function render(){renderSales();const V=view();$('basis').textContent=basis(V);const ff=V.fs||V.fc;
  $('kpi').innerHTML=[[`${V.y}년 매입액`,fm(V.T.t)+' '+ut()],V.hasP?[prevLabel(V),yo(V.T.t,V.T.pt)]:['월평균 매입액 ('+V.lm+'개월)',fm(V.T.t/V.lm)+' '+ut()],['입고 건수',V.T.cnt.toLocaleString()+'건'],['거래처 / 수주처',`${V.S.filter(e=>e[0]!==NOS).length} / ${V.C.filter(e=>e[0]!==NONE).length}곳`]].map(x=>`<div><span>${x[0]}</span><b>${x[1]}</b></div>`).join('');
  chart(V);
  $('tm').innerHTML=`<table><thead><tr><th class="l">월</th>${V.hasP?`<th>${V.py}년</th>`:''}<th>${V.y}년</th>${V.hasP?'<th>증감액</th><th>증감률</th>':''}<th>누계</th><th>입고 건수</th></tr></thead><tbody>${months(V).map(o=>`<tr><td class="l">${o.m}월</td>${V.hasP?td(o.p):''}${td(o.v)}${V.hasP?td(o.v-o.p)+`<td>${o.v||o.p?yo(o.v,o.p):'-'}</td>`:''}${td(o.c)}<td>${o.n.toLocaleString()}</td></tr>`).join('')}<tr class="t"><td class="l">합계</td>${V.hasP?td(V.T.pt):''}${td(V.T.t)}${V.hasP?td(V.T.t-V.T.pt)+`<td>${yo(V.T.t,V.T.pt)}</td>`:''}<td></td><td>${V.T.cnt.toLocaleString()}</td></tr></tbody></table>`;
@@ -138,38 +192,40 @@ function render(){const V=view();$('basis').textContent=basis(V);const ff=V.fs||
  $('ck').innerHTML=`<table class="chk"><thead><tr><th class="l">항목</th><th>결과</th><th class="l">상태</th><th class="l">안내</th></tr></thead><tbody>${checks().map(c=>`<tr><td class="l">${c[0]}</td><td>${c[1]}</td><td class="l ${c[2]==='확인'?'b':'g'}">${c[2]}</td><td class="l">${c[3]}</td></tr>`).join('')}</tbody></table>`}
 function opts(){const k=(id,L,a)=>{const o=$(id).value;$(id).innerHTML=(a?`<option value="">${a}</option>`:'')+L.map(v=>`<option>${esc(v)}</option>`).join('');if(L.includes(o))$(id).value=o};const u=i=>[...new Set(D.cube.map(r=>i===2?nm(r[2]):r[i]))].sort((a,b)=>a.localeCompare(b,'ko'));
  k('yr',Object.keys(D.last).sort().reverse());k('fs',u(1),'전체');k('fc',u(2),'전체')}
-function show(d){D=d;all={s:false,c:false};$('fs').value='';$('fc').value='';opts();$('yr').selectedIndex=0;$('load').hidden=true;$('rep').hidden=$('acts').hidden=false;$('demo').hidden=!d.demo;
+function show(d){if(!d.sales&&!d.demo&&D&&!D.demo)d.sales=D.sales;D=d;ssay('');all={s:false,c:false};$('fs').value='';$('fc').value='';opts();$('yr').selectedIndex=0;$('load').hidden=true;$('rep').hidden=$('acts').hidden=false;$('demo').hidden=!d.demo;
  $('nm').innerHTML='<table><thead><tr><th class="l">수주처 코드</th><th class="l">표시할 이름</th></tr></thead><tbody>'+[...new Set(d.cube.map(r=>r[2]))].filter(c=>c!==NONE).sort().map(c=>`<tr><td class="l">${esc(c)}</td><td class="l"><input data-c="${esc(c)}" aria-label="${esc(c)} 이름" value="${esc(names[c]||'')}"></td></tr>`).join('')+'</tbody></table>';render()}
 function say(t,e){$('msg').textContent=t;$('msg').className='msg'+(e?' err':'')}
 const wait=()=>new Promise(r=>setTimeout(r,60));
 async function run(fn){say('자료를 읽고 있습니다. 양이 많으면 1분 정도 걸릴 수 있습니다.');await wait();try{show(fn());say('')}catch(e){console.error(e);$('load').hidden=false;say(e.message||'파일을 읽지 못했습니다.',1)}}
-async function loadFile(f){if(!f)return;say('파일을 여는 중입니다.');let buf;try{buf=await f.arrayBuffer()}catch(e){return say('파일을 열지 못했습니다. 엑셀에서 파일을 닫고 다시 해 보세요.',1)}
- await run(()=>{const u=new Uint8Array(buf);if(/\.(csv|txt)$/i.test(f.name)){let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(u)}catch(e){t=new TextDecoder('euc-kr').decode(u)}if(t.split('\n',1)[0].includes('\t'))return aggregate(tsv(t),f.name);const w=XLSX.read(t.replace(/^\ufeff/,''),{type:'string',raw:true});return aggregate(sheet(w.Sheets[w.SheetNames[0]]),f.name)}
+async function loadFile(f,sale){if(!f)return;const say=sale?ssay:window.say,run=sale?runSales:window.run,agg=sale?aggSales:aggregate;say('파일을 여는 중입니다.');let buf;try{buf=await f.arrayBuffer()}catch(e){return say('파일을 열지 못했습니다. 엑셀에서 파일을 닫고 다시 해 보세요.',1)}
+ await run(()=>{const u=new Uint8Array(buf);if(/\.(csv|txt)$/i.test(f.name)){let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(u)}catch(e){t=new TextDecoder('euc-kr').decode(u)}if(t.split('\n',1)[0].includes('\t'))return agg(tsv(t),f.name);const w=XLSX.read(t.replace(/^\ufeff/,''),{type:'string',raw:true});return agg(sheet(w.Sheets[w.SheetNames[0]]),f.name)}
   let bk;try{bk=XLSX.read(u,{type:'array',bookSheets:true}).SheetNames}catch(e){throw Error(/password|encrypt/i.test(e.message)?'암호나 보안이 걸린 파일이라 읽을 수 없습니다. ERP 화면에서 복사해 Ctrl+V로 붙여넣어 보세요.':'엑셀 파일로 읽을 수 없습니다. 회사 문서 보안이 걸려 있다면 ERP 화면에서 복사해 Ctrl+V로 붙여넣어 보세요.')}
   const o={type:'array',dense:true,cellFormula:false,cellHTML:false,cellText:false,cellStyles:false};
-  const list=bk.includes('입고내역')?['입고내역']:bk;let er;for(const n of list){const w=XLSX.read(u,{...o,sheets:n});try{return aggregate(sheet(w.Sheets[n]),f.name)}catch(e){er=er||e}}throw er})}
+  const list=!sale&&bk.includes('입고내역')?['입고내역']:bk;let er;for(const n of list){const w=XLSX.read(u,{...o,sheets:n});try{return agg(sheet(w.Sheets[n]),f.name)}catch(e){er=er||e}}throw er})}
 function sheet(ws){const a=Array.isArray(ws)?ws:ws&&ws['!data'];if(a){const out=[];a.forEach((r,i)=>{if(r)out[i]=r.slice(0,60).map(c=>c?c.v:'')});return out}return XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''})}
 const tsv=t=>t.replace(/^\ufeff/,'').split(/\r?\n/).map(l=>l.split('\t'));
 function save(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5e3)}
-const tag=()=>`${D.demo?'가짜예시_':''}매입현황_${$('yr').value}년_${D.last[$('yr').value].replace(/-/g,'')}기준`;
+const tag=()=>`${D.demo?'가짜예시_':''}${D.sales?'매입매출현황':'매입현황'}_${$('yr').value}년_${D.last[$('yr').value].replace(/-/g,'')}기준`;
 function md(){const V=view(),c=s=>String(s).replace(/\\/g,'\\\\').replace(/\|/g,'\\|').replace(/[\r\n]+/g,' ').replace(/([*_`<\[\]])/g,'\\$1'),T=(h,r,l=[0])=>['| '+h.join(' | ')+' |','|'+h.map((_,i)=>l.includes(i)?' :--- ':' ---: ').join('|')+'|',...r.map(x=>'| '+x.join(' | ')+' |')].join('\n'),P=V.hasP;
  const two=(L,label)=>{const mh=Array.from({length:V.lm},(_,i)=>i+1+'월');return T(['순위',label,'매입액','비중',...(P?['전년 동기','증감률']:[])],[...L.map((e,i)=>[i+1,c(e[0]),fm(e[1].t),V.T.t?pc(e[1].t/V.T.t):'-',...(P?[fm(e[1].pt),yo(e[1].t,e[1].pt)]:[])]),['','**합계**',`**${fm(V.T.t)}**`,'',...(P?[`**${fm(V.T.pt)}**`,yo(V.T.t,V.T.pt)]:[])]],[1])+`\n\n### ${label}별 월 매입액\n\n`+T([label,...mh],L.map(e=>[c(e[0]),...e[1].n.slice(0,V.lm).map(fm)]))};
  return`# ${V.y}년 매입 현황\n\n${D.demo?'**가짜 예시 자료입니다. 실제 매입 금액이 아닙니다.**\n\n':''}${c(basis(V))}\n\n## 요약\n\n- 매입액: ${fm(V.T.t)} ${ut()}\n${P?`- ${prevLabel(V)}: ${yo(V.T.t,V.T.pt)}\n`:''}- 입고 건수: ${V.T.cnt.toLocaleString()}건\n- 거래처: ${V.S.filter(e=>e[0]!==NOS).length}곳, 수주처: ${V.C.filter(e=>e[0]!==NONE).length}곳\n\n## 월별 매입\n\n`+
  T(['월',...(P?[V.py+'년']:[]),V.y+'년',...(P?['증감률']:[]),'누계','입고 건수'],[...months(V).map(o=>[o.m+'월',...(P?[fm(o.p)]:[]),fm(o.v),...(P?[o.v||o.p?yo(o.v,o.p):'-']:[]),fm(o.c),o.n.toLocaleString()]),['**합계**',...(P?[fm(V.T.pt)]:[]),`**${fm(V.T.t)}**`,...(P?[yo(V.T.t,V.T.pt)]:[]),'',V.T.cnt.toLocaleString()]])+
- `\n\n## 거래처별 매입\n\n${two(V.S,'거래처')}\n\n## 수주처별 매입\n\n${two(V.C,'수주처')}\n\n## 자료 점검\n\n${T(['항목','결과','상태','안내'],checks().map(x=>x.map(c)),[0,2,3])}\n`}
-function html(){const j=JSON.stringify({D,names,sel:{yr:$('yr').value,fs:$('fs').value,fc:$('fc').value,un:$('un').value,erp:$('erp').value}}).replace(/</g,'\\u003c');
- const rx=(id)=>new RegExp('(<script[^>]*id="'+id+'"[^>]*>)[\\s\\S]*?(<\\/script>)');return SRC.replace(rx('lib'),(_,a,b)=>a+b).replace(rx('data'),(_,a,b)=>a+j+b)}
+ `\n\n## 거래처별 매입\n\n${two(V.S,'거래처')}\n\n## 수주처별 매입\n\n${two(V.C,'수주처')}\n\n## 자료 점검\n\n${T(['항목','결과','상태','안내'],checks().map(x=>x.map(c)),[0,2,3])}\n`+mdSales(T,c)}
+function html(){const j=JSON.stringify({D,names,sel:{yr:$('yr').value,fs:$('fs').value,fc:$('fc').value,un:$('un').value,erp:$('erp').value,rt:$('rt').value}}).replace(/</g,'\\u003c');
+ const rx=(id)=>new RegExp('(<script[^>]*id="'+id+'"[^>]*>)[\\s\\S]*?(<\\/script>)');return SRC.replace(rx('data'),(_,a,b)=>a+j+b)}
 $('bmd').onclick=()=>save(tag()+'.md',md(),'text/markdown;charset=utf-8');$('bht').onclick=()=>save(tag()+'.html',html(),'text/html;charset=utf-8');$('bpr').onclick=()=>print();
-$('bnew').onclick=()=>{$('load').hidden=false;$('rep').hidden=$('acts').hidden=$('demo').hidden=true;$('file').value='';$('erp').value='';say('')};
+$('bnew').onclick=()=>{$('load').hidden=false;$('rep').hidden=$('acts').hidden=$('demo').hidden=true;$('file').value='';$('erp').value='';$('rt').value='';say('')};
 $('pick').onclick=()=>$('file').click();$('file').onchange=e=>loadFile(e.target.files[0]);
+$('spick').onclick=()=>$('sfile').click();$('sfile').onchange=e=>{const f=e.target.files[0];loadFile(f,1).then(()=>e.target.value='')};$('sdel').onclick=()=>{delete D.sales;$('rt').value='';ssay('');render()};$('rt').oninput=render;
 ['yr','fs','fc','un'].forEach(i=>$(i).onchange=render);$('erp').oninput=render;$('clr').onclick=()=>{$('fs').value=$('fc').value='';render()};
 $('ms').onclick=()=>{all.s=!all.s;render()};$('mc').onclick=()=>{all.c=!all.c;render()};
 $('rep').addEventListener('click',e=>{const b=e.target.closest('.name');if(b){$(b.dataset.k==='s'?'fs':'fc').value=b.dataset.v;render()}});
 $('nm').onchange=e=>{const c=e.target.dataset.c,v=e.target.value.trim();v?names[c]=v:delete names[c];try{localStorage.setItem('po-names',JSON.stringify(names))}catch(x){}$('fc').value='';opts();render()};
 addEventListener('dragover',e=>{e.preventDefault();$('drop').classList.add('on')});addEventListener('dragleave',()=>$('drop').classList.remove('on'));
-addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove('on');if(window.XLSX&&e.dataTransfer.files[0])loadFile(e.dataTransfer.files[0])});
-addEventListener('paste',e=>{if($('load').hidden||/INPUT/.test(e.target.tagName))return;const t=e.clipboardData.getData('text/plain');if(t){e.preventDefault();run(()=>aggregate(tsv(t),'붙여넣은 자료'))}});
+addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove('on');if(e.dataTransfer.files[0])loadFile(e.dataTransfer.files[0],$('load').hidden)});
+addEventListener('paste',e=>{if(/INPUT/.test(e.target.tagName))return;const t=e.clipboardData.getData('text/plain');if(t){e.preventDefault();$('load').hidden?runSales(()=>aggSales(tsv(t),'붙여넣은 자료')):run(()=>aggregate(tsv(t),'붙여넣은 자료'))}});
 $('bdemo').onclick=()=>run(()=>{let s=11;const R=()=>(s=s*16807%2147483647)/2147483647,rows=[['입고번호','순번','품목코드','입고일자','단가','Master 단가','원화금액','거래처명','수주처']];
- for(const y of[2025,2026])for(let m=1;m<=12;m++)for(let i=0;i<60;i++){const q=Math.ceil(R()*40)*500,p=Math.ceil(R()*280)+20,n=Math.floor(R()*R()*8);rows.push(['MI-T'+rows.length,1,'TEST',`${y}-${m}-${Math.ceil(R()*27)}`,p,p,q*p,`샘플거래처 ${'ABCDEFGH'[n]}`,['T100','T200','T300','*'][Math.floor(R()*4)]])}return aggregate(rows,'예시',1)});
-const E=JSON.parse($('data').textContent);if(E){names=E.names;$('bnew').remove();$('bht').remove();show(E.D);$('un').value=E.sel.un;$('yr').value=E.sel.yr;$('fs').value=E.sel.fs;$('fc').value=E.sel.fc;$('erp').value=E.sel.erp;document.querySelector('details').closest('section').remove();render()}
+ for(const y of[2025,2026])for(let m=1;m<=12;m++)for(let i=0;i<60;i++){const q=Math.ceil(R()*40)*500,p=Math.ceil(R()*280)+20,n=Math.floor(R()*R()*8);rows.push(['MI-T'+rows.length,1,'TEST',`${y}-${m}-${Math.ceil(R()*27)}`,p,p,q*p,`샘플거래처 ${'ABCDEFGH'[n]}`,['T100','T200','T300','*'][Math.floor(R()*4)]])}const d=aggregate(rows,'예시',1),o=[['품목코드','출고일자','출고금액','출고유형','화폐단위','환율','출고원화금액','출고처코드','출고처명','출고번호','출고순번']];
+ for(const y of[2025,2026])for(let m=1;m<=12;m++)for(let i=0;i<40;i++){const f=Math.round(R()*600000)/100;o.push(['TEST',`${y}-${m}-${Math.ceil(R()*27)}`,f,'정상출고','USD',1000,Math.round(f*1000),'9'+i%3,'샘플출고처 '+'ABC'[i%3],'GO-T'+o.length,1])}d.sales=aggSales(o,'예시');return d});
+const E=JSON.parse($('data').textContent);if(E){names=E.names;$('bnew').remove();show(E.D);$('rt').value=E.sel.rt||'';$('un').value=E.sel.un;$('yr').value=E.sel.yr;$('fs').value=E.sel.fs;$('fc').value=E.sel.fc;$('erp').value=E.sel.erp;document.querySelector('details').closest('section').remove();render()}
 </script></body></html>

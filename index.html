@@ -1,19 +1,50 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>매입 현황 자료</title>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>업무 대시보드</title>
 <style>
 :root{color-scheme:light;--ink:#1b2430;--sub:#566272;--line:#dde2e8;--now:#2a6fbb}
-*{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:var(--ink);font:15px/1.6 "Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR",sans-serif}
-main{max-width:920px;margin:0 auto;padding:36px 24px 60px}h1{font-size:26px;margin:0}.sub{color:var(--sub);margin:6px 0 0}
-.main{border:2px solid var(--now)}.ex{margin:36px 0 0}.ex~.list{margin-top:14px}
-.list{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:24px}
-a{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:8px;padding:20px;color:inherit;text-decoration:none}
-a:hover{border-color:var(--now);background:#f7fafd}a:focus-visible{outline:3px solid #8db8e8;outline-offset:2px}
-h2{font-size:18px;margin:0 0 6px}p{margin:0}a p{color:var(--sub);margin-bottom:16px}.go{margin-top:auto;color:#1d5796;font-weight:700}
-</style></head><body><main>
-<h1>매입 현황 자료</h1><p class="sub">ERP 입고내역으로 보고서를 만들거나 예시를 볼 수 있습니다.</p>
-<div class="list"><a class="main" href="매입현황_보고서_만들기.html"><h2>매입·매출 보고서 만들기</h2><p>ERP 입고내역(매입)이나 출고내역(매출) 엑셀을 넣으면 월별 보고서를 만듭니다. 둘 다 넣으면 매출과 매입을 비교합니다. 넣은 자료는 내 브라우저에 저장되어 다음에도 바로 볼 수 있습니다. 자료는 내 컴퓨터 안에서만 읽고 인터넷으로 보내지 않습니다.</p><span class="go">보고서 만들기</span></a></div>
-<h2 class="ex">예시 자료</h2><p class="sub">아래 두 자료의 금액과 거래처는 모두 가짜입니다.</p>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:#f4f6f8;color:var(--ink);font:15px/1.6 "Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+nav{display:flex;gap:4px;align-items:center;padding:0 20px;background:#fff;border-bottom:1px solid var(--line);overflow-x:auto;flex:none}
+nav a{padding:13px 14px 10px;border-bottom:3px solid transparent;color:var(--sub);text-decoration:none;white-space:nowrap}
+nav a:hover{color:var(--ink)}nav a[aria-current]{color:var(--now);border-color:var(--now);font-weight:700}
+a:focus-visible{outline:3px solid #8db8e8;outline-offset:-3px}
+iframe{flex:1;width:100%;border:0;background:#f4f6f8}
+main{flex:1;overflow:auto;width:100%}.in{max-width:1080px;margin:0 auto;padding:28px 24px 60px}
+h1{font-size:24px;margin:0 0 18px}h2{font-size:18px;margin:0}p{margin:0}.sub{color:var(--sub)}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:20px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:18px;margin:14px 0}.kpi span{color:var(--sub);font-size:13px;display:block}.kpi b{font-size:24px;overflow-wrap:anywhere}
+.list{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px;margin-top:16px}
+.list a{display:flex;flex-direction:column;color:inherit;text-decoration:none}.list a:hover{border-color:var(--now);background:#f7fafd}.list p{color:var(--sub);margin:6px 0 14px}.go{margin-top:auto;color:#1d5796;font-weight:700}
+.ex{margin-top:28px}.ex a{color:#1d5796}
+</style></head><body>
+<nav aria-label="업무 화면"><a href="#home">홈</a><a href="#report">매입·매출</a><a href="#balju">발주서 송부</a><a href="#po">PO 잔량</a></nav>
+<main id="home"><div class="in"><h1>업무 대시보드</h1>
+<section class="card"><h2 id="sumt">매입·매출 요약</h2><div id="sum"><p class="sub">저장된 자료를 확인하고 있습니다.</p></div></section>
 <div class="list">
-<a href="가짜예시_매입현황_2026년.html"><h2>2026년 매입 현황 보고서</h2><p>월별, 거래처별, 수주처별 매입액과 전년 비교를 봅니다.</p><span class="go">보고서 열기</span></a>
-<a href="매입현황_집계양식_10만행.html"><h2>매입현황 집계양식 (10만행)</h2><p>엑셀 집계양식의 사용법, 집계 결과, 점검 항목, 수식을 봅니다.</p><span class="go">집계양식 열기</span></a>
-</div></main></body></html>
+<a class="card" href="#report"><h2>매입·매출 보고서</h2><p>ERP 입고내역과 출고내역을 넣어 월별, 거래처별로 보고 서로 비교합니다.</p><span class="go">보고서 열기</span></a>
+<a class="card" href="#balju"><h2>발주서 송부</h2><p>발주서 PDF를 업체별로 나누고 Outlook 메일 파일을 만듭니다.</p><span class="go">발주서 보내기</span></a>
+<a class="card" href="#po"><h2>PO 잔량 계산기</h2><p>PO 수량에서 선적 수량을 빼고 남은 수량을 계산합니다.</p><span class="go">잔량 계산하기</span></a>
+</div>
+<p class="sub ex">넣은 자료는 이 컴퓨터의 이 브라우저에서만 처리하고 인터넷으로 보내지 않습니다.<br>가짜 자료로 만든 예시: <a href="가짜예시_매입현황_2026년.html">2026년 매입 현황</a>, <a href="매입현황_집계양식_10만행.html">집계양식 (10만행)</a></p>
+</div></main>
+<script>
+const $=id=>document.getElementById(id),PAGES={report:['매입·매출 보고서','매입현황_보고서_만들기.html'],balju:['발주서 송부','/balju-songbu/'],po:['PO 잔량 계산기','/supplier-items/po-balance/']},frames={};
+// 한 번 연 화면은 숨기기만 해서, 탭을 오가도 작업하던 내용이 남는다.
+function go(){const k=PAGES[location.hash.slice(1)]?location.hash.slice(1):'home';
+ document.querySelectorAll('nav a').forEach(a=>a.getAttribute('href')==='#'+k?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+ if(k!=='home'&&!frames[k]){const f=document.createElement('iframe');f.title=PAGES[k][0];f.src=PAGES[k][1];f.id='f-'+k;f.onload=()=>{if(!f.hidden)f.contentWindow.focus()};document.body.append(f);frames[k]=f}
+ $('home').hidden=k!=='home';for(const n in frames)frames[n].hidden=n!==k;document.title=k==='home'?'업무 대시보드':PAGES[k][0];
+ if(k==='home')summary();else frames[k].contentWindow&&frames[k].contentWindow.focus()}
+const read=()=>new Promise((ok,no)=>{const q=indexedDB.open('income-data',1);q.onupgradeneeded=()=>q.result.createObjectStore('d');q.onerror=()=>no(q.error);q.onsuccess=()=>{const d=q.result,o=d.transaction('d').objectStore('d'),a=o.get('buy'),b=o.get('sale');b.onsuccess=()=>{d.close();ok([a.result,b.result])};b.onerror=()=>{d.close();no(b.error)}}});
+async function summary(){const box=$('sum');box.textContent='';const add=(t,c,p=box)=>{const e=document.createElement(t);if(c)e.textContent=c;p.append(e);return e};
+ try{const[B,S]=await read();box.textContent='';if(!B&&!S){const p=add('p','아직 넣은 자료가 없습니다. 매입·매출에서 ERP 입고내역과 출고내역을 넣으면 여기에 합계가 나옵니다.');p.className='sub';$('sumt').textContent='매입·매출 요약';return}
+  let R={};try{R=JSON.parse(localStorage.getItem('po-rates')||'{}')}catch(e){}
+  const y=Object.keys({...(B||{}).last,...(S||{}).last}).sort().pop(),won=v=>Math.round(v).toLocaleString('ko-KR')+' 원';let b=0,s=0;const erp=new Set;
+  if(B)for(const[m,,,a]of B.cube)if(m.slice(0,4)===y)b+=a;
+  if(S)for(const[m,,w,a,f]of S.cube)if(m.slice(0,4)===y){const r=w==='USD'&&R[m]>0?R[m]:0;s+=r?f*r:a;if(w==='USD'&&!r)erp.add(+m.slice(5))}
+  $('sumt').textContent=y+'년 매입·매출 요약';const k=add('div');k.className='kpi';for(const[t,v]of[['매출액',S?won(s):'자료 없음'],['매입액',B?won(b):'자료 없음'],...(B&&S?[['매출 - 매입',won(s-b)]]:[])]){const d=add('div','',k);add('span',t,d);add('b',v,d)}
+  const end=x=>x.last[y]?x.last[y]+'까지':y+'년 자료 없음',n=[];if(S)n.push('매출은 출고일자 기준 '+end(S));if(B)n.push('매입은 입고일자 기준 '+end(B));if(S)n.push(erp.size?`USD 매출 중 ${[...erp].sort((a,b)=>a-b).join(', ')}월은 ERP 환율`:'USD 매출은 입력한 월별 환율');
+  add('p',n.join(' · ')).className='sub'}catch(e){console.warn(e);box.textContent='';add('p','저장된 자료를 읽지 못했습니다. 매입·매출 화면을 열어 확인하세요.').className='sub'}}
+for(const t of['dragover','drop'])addEventListener(t,e=>e.preventDefault());
+addEventListener('hashchange',go);go();
+</script></body></html>
